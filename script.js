@@ -1,441 +1,497 @@
-document.addEventListener("DOMContentLoaded", () => {
-  // 1. Custom Cursor
+(() => {
+  const MOBILE_BREAKPOINT = 768;
+  const isMobileViewport = () => window.innerWidth <= MOBILE_BREAKPOINT;
+  const hasFineHoverPointer = () =>
+    window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
+  // --- Elements ---
+  const windows = Array.from(document.querySelectorAll(".window"));
+  const taskTabs = Array.from(document.querySelectorAll(".task-tab"));
+  const startBtn = document.getElementById("start-btn");
+  const startMenu = document.getElementById("start-menu");
+  const soundToggle = document.getElementById("sound-toggle");
+  const themeToggle = document.getElementById("theme-toggle");
+  const trayClock = document.getElementById("tray-clock");
+
+  // Lightbox elements
+  const lightbox = document.getElementById("image-lightbox");
+  const lightboxTitle = document.getElementById("lightbox-title");
+  const lightboxImg = document.getElementById("lightbox-img");
+  const lightboxPrev = document.getElementById("lightbox-prev");
+  const lightboxNext = document.getElementById("lightbox-next");
+  const lightboxClose = document.getElementById("lightbox-close");
+
+  // Project switcher elements
+  const projectTabs = Array.from(document.querySelectorAll(".project-tab"));
+  const projectCards = Array.from(document.querySelectorAll(".project-card"));
+  const projectGrid = document.getElementById("project-grid");
+  const singleNav = document.getElementById("project-single-nav");
+  const projPrevBtn = document.getElementById("proj-prev-btn");
+  const projNextBtn = document.getElementById("proj-next-btn");
+  const projAllBtn = document.getElementById("proj-all-btn");
+  const projectCounter = document.getElementById("project-counter");
+
+  // Artwork thumbnails for lightbox cycling
+  const thumbs = Array.from(document.querySelectorAll(".project-thumb"));
+
+  // Custom cursor elements
   const cursorDot = document.querySelector(".cursor-dot");
   const cursorOutline = document.querySelector(".cursor-outline");
 
-  if (cursorDot && cursorOutline) {
-    window.addEventListener("mousemove", (e) => {
-      const posX = e.clientX;
-      const posY = e.clientY;
-      cursorDot.style.left = `${posX}px`;
-      cursorDot.style.top = `${posY}px`;
-      cursorOutline.animate(
-        { left: `${posX}px`, top: `${posY}px` },
-        { duration: 280, fill: "forwards" }
-      );
-    });
+  // --- State ---
+  let highestZ = 30;
+  let soundEnabled = true;
+  let audioCtx = null;
+  let currentProjectIndex = "all";
+  let currentLightboxIndex = 0;
+  let lastFocusedBeforeLightbox = null;
 
-    document.querySelectorAll("a, button, .window-titlebar").forEach((el) => {
-      el.addEventListener("mouseenter", () => cursorOutline.classList.add("hover"));
-      el.addEventListener("mouseleave", () => cursorOutline.classList.remove("hover"));
-    });
-  }
-
-  // 2. Window Management (Open, Focus, Minimize, Maximize, Close)
-  let highestZ = 10;
-  const windows = document.querySelectorAll(".window");
-  const taskTabs = document.querySelectorAll(".task-tab");
-  const startMenu = document.getElementById("start-menu");
-  const startBtn = document.getElementById("start-btn");
-
-  function focusWindow(winId) {
-    const targetWin = document.getElementById(winId);
-    if (!targetWin) return;
-    highestZ += 1;
-    targetWin.style.zIndex = highestZ;
-
-    taskTabs.forEach((tab) => {
-      tab.classList.toggle("active", tab.dataset.task === winId);
-    });
-  }
-
-  function openWindow(winId) {
-    const targetWin = document.getElementById(winId);
-    const targetTab = document.querySelector(`.task-tab[data-task="${winId}"]`);
-    if (!targetWin) return;
-
-    targetWin.classList.remove("hidden");
-    if (targetTab) targetTab.classList.remove("hidden");
-    focusWindow(winId);
-    if (startMenu) startMenu.classList.add("hidden");
-  }
-
-  // Open triggers (Desktop icons, Start menu items, inside-window buttons)
-  document.querySelectorAll("[data-open]").forEach((trigger) => {
-    trigger.addEventListener("click", () => {
-      openWindow(trigger.dataset.open);
-    });
-  });
-
-  // Bring clicked window to front
-  windows.forEach((win) => {
-    win.addEventListener("mousedown", () => focusWindow(win.id));
-  });
-
-  // Minimize, Maximize, Close buttons
-  document.querySelectorAll(".win-btn").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const winId = btn.dataset.win;
-      const action = btn.dataset.action;
-      if (!winId || !action) return;
-
-      const targetWin = document.getElementById(winId);
-      const targetTab = document.querySelector(`.task-tab[data-task="${winId}"]`);
-      if (!targetWin) return;
-
-      if (action === "minimize") {
-        targetWin.classList.add("hidden");
-        if (targetTab) targetTab.classList.remove("active");
-      } else if (action === "maximize") {
-        targetWin.classList.toggle("maximized");
-        focusWindow(winId);
-      } else if (action === "close") {
-        targetWin.classList.add("hidden");
-        targetWin.classList.remove("maximized");
-        if (targetTab) {
-          targetTab.classList.add("hidden");
-          targetTab.classList.remove("active");
-        }
+  // --- Sound Effects (Web Audio API) ---
+  function playTone(freq = 520, duration = 0.06, type = "sine") {
+    if (!soundEnabled) return;
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextClass) return;
+      if (!audioCtx) audioCtx = new AudioContextClass();
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
       }
-    });
-  });
-
-  // Taskbar tab click toggles minimize/restore
-  taskTabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const winId = tab.dataset.task;
-      const targetWin = document.getElementById(winId);
-      if (!targetWin) return;
-
-      if (targetWin.classList.contains("hidden")) {
-        openWindow(winId);
-      } else if (Number(targetWin.style.zIndex) === highestZ) {
-        targetWin.classList.add("hidden");
-        tab.classList.remove("active");
-      } else {
-        focusWindow(winId);
-      }
-    });
-  });
-
-  // 3. Draggable Windows via Titlebar
-  let activeDragWin = null;
-  let dragOffsetX = 0;
-  let dragOffsetY = 0;
-
-  document.querySelectorAll(".window-titlebar").forEach((bar) => {
-    bar.addEventListener("mousedown", (e) => {
-      if (e.target.closest(".win-btn")) return;
-      const winId = bar.dataset.dragTarget;
-      const win = document.getElementById(winId);
-      if (!win || win.classList.contains("maximized")) return;
-
-      activeDragWin = win;
-      focusWindow(winId);
-      dragOffsetX = e.clientX - win.offsetLeft;
-      dragOffsetY = e.clientY - win.offsetTop;
-    });
-  });
-
-  window.addEventListener("mousemove", (e) => {
-    if (!activeDragWin) return;
-    const maxX = window.innerWidth - 120;
-    const maxY = window.innerHeight - 90;
-    const nextLeft = Math.max(0, Math.min(e.clientX - dragOffsetX, maxX));
-    const nextTop = Math.max(0, Math.min(e.clientY - dragOffsetY, maxY));
-
-    activeDragWin.style.left = `${nextLeft}px`;
-    activeDragWin.style.top = `${nextTop}px`;
-  });
-
-  window.addEventListener("mouseup", () => {
-    activeDragWin = null;
-  });
-
-  // 4. Start Menu & Live System Tray Clock
-  if (startBtn && startMenu) {
-    startBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      startMenu.classList.toggle("hidden");
-    });
-
-    document.addEventListener("click", (e) => {
-      if (!startMenu.contains(e.target) && e.target !== startBtn) {
-        startMenu.classList.add("hidden");
-      }
-    });
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch (_) {
+      // Ignore audio errors on restricted devices
+    }
   }
 
-  const clockEl = document.getElementById("tray-clock");
+  // --- Clock ---
   function updateClock() {
-    if (!clockEl) return;
+    if (!trayClock) return;
     const now = new Date();
-    clockEl.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    trayClock.textContent = now.toLocaleTimeString([], {
+      hour: "numeric",
+      minute: "2-digit"
+    });
   }
   updateClock();
   setInterval(updateClock, 15000);
 
-  // 5. Light & Dark Mode Toggle
-  const themeToggle = document.getElementById("theme-toggle");
-  const rootElement = document.documentElement;
-
-  function getSavedTheme() {
-    try {
-      return localStorage.getItem("theme");
-    } catch (err) {
-      return null;
+  // --- Theme & Sound Toggles ---
+  function setTheme(dark) {
+    if (dark) {
+      document.documentElement.setAttribute("data-theme", "dark");
+      if (themeToggle) themeToggle.textContent = "☀️ Light";
+    } else {
+      document.documentElement.removeAttribute("data-theme");
+      if (themeToggle) themeToggle.textContent = "🌙 Dark";
     }
-  }
-
-  function setSavedTheme(val) {
     try {
-      localStorage.setItem("theme", val);
-    } catch (err) {}
+      localStorage.setItem("squigee-theme", dark ? "dark" : "light");
+    } catch (_) {}
   }
 
-  if (getSavedTheme() === "dark") {
-    rootElement.setAttribute("data-theme", "dark");
-    if (themeToggle) themeToggle.textContent = "☀️ Light";
-  }
+  try {
+    const savedTheme = localStorage.getItem("squigee-theme");
+    if (savedTheme === "dark") {
+      setTheme(true);
+    } else if (!savedTheme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+      setTheme(true);
+    }
+  } catch (_) {}
 
   if (themeToggle) {
     themeToggle.addEventListener("click", () => {
-      const isDark = rootElement.getAttribute("data-theme") === "dark";
-      if (isDark) {
-        rootElement.removeAttribute("data-theme");
-        setSavedTheme("light");
-        themeToggle.textContent = "🌙 Dark";
-      } else {
-        rootElement.setAttribute("data-theme", "dark");
-        setSavedTheme("dark");
-        themeToggle.textContent = "☀️ Light";
-      }
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      setTheme(!isDark);
+      playTone(640, 0.07, "triangle");
     });
   }
-
-  // 6. Web Audio Click & Window Sound Effects
-  const soundToggle = document.getElementById("sound-toggle");
-  let audioCtx = null;
-  let soundEnabled = true;
-
-  try {
-    const savedSound = localStorage.getItem("soundEnabled");
-    if (savedSound === "false") {
-      soundEnabled = false;
-      if (soundToggle) soundToggle.textContent = "🔇 Muted";
-    }
-  } catch (err) {}
-
-  function ensureAudioContext() {
-    if (!soundEnabled) return null;
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextClass) return null;
-    if (!audioCtx) {
-      audioCtx = new AudioContextClass();
-    }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
-    }
-    return audioCtx;
-  }
-
-  function playTone(freq, duration, type = "sine", volume = 0.06, slideToFreq = null) {
-    const ctx = ensureAudioContext();
-    if (!ctx) return;
-
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, now);
-    if (slideToFreq) {
-      osc.frequency.exponentialRampToValueAtTime(slideToFreq, now + duration);
-    }
-
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + duration + 0.01);
-  }
-
-  const sfx = {
-    click: () => playTone(640, 0.045, "triangle", 0.05, 420),
-    open: () => playTone(440, 0.09, "sine", 0.06, 660),
-    minimize: () => playTone(520, 0.08, "sine", 0.05, 310),
-    close: () => playTone(360, 0.09, "triangle", 0.05, 190)
-  };
 
   if (soundToggle) {
-    soundToggle.addEventListener("click", (e) => {
-      e.stopPropagation();
+    soundToggle.addEventListener("click", () => {
       soundEnabled = !soundEnabled;
       soundToggle.textContent = soundEnabled ? "🔊 Sound" : "🔇 Muted";
-      try {
-        localStorage.setItem("soundEnabled", String(soundEnabled));
-      } catch (err) {}
-      if (soundEnabled) {
-        sfx.click();
+      if (soundEnabled) playTone(700, 0.07, "sine");
+    });
+  }
+
+  // --- Taskbar & Window Management ---
+  function syncTaskbar() {
+    const activeWin = getTopmostVisibleWindow();
+    taskTabs.forEach((tab) => {
+      const winId = tab.getAttribute("data-task");
+      const winEl = document.getElementById(winId);
+      const isVisible = winEl && !winEl.classList.contains("hidden");
+      tab.classList.toggle("hidden", !isVisible);
+      tab.classList.toggle("active", Boolean(activeWin && activeWin.id === winId));
+    });
+  }
+
+  function getTopmostVisibleWindow() {
+    let topWin = null;
+    let maxZ = -1;
+    windows.forEach((win) => {
+      if (win.classList.contains("hidden")) return;
+      const z = parseInt(window.getComputedStyle(win).zIndex, 10) || 0;
+      if (z >= maxZ) {
+        maxZ = z;
+        topWin = win;
       }
     });
+    return topWin;
   }
 
-  document.addEventListener("click", (e) => {
-    if (e.target.closest("#sound-toggle")) return;
-    if (e.target.closest("button, .desktop-icon, .task-tab, .start-item, .btn")) {
-      sfx.click();
+  function focusWindow(winEl) {
+    if (!winEl) return;
+    highestZ += 1;
+    winEl.style.zIndex = String(highestZ);
+    syncTaskbar();
+  }
+
+  function clampWindowToViewport(winEl) {
+    if (!winEl || winEl.classList.contains("hidden") || isMobileViewport()) return;
+    const rect = winEl.getBoundingClientRect();
+    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - 56 - rect.height);
+    const currentLeft = parseFloat(winEl.style.left);
+    const currentTop = parseFloat(winEl.style.top);
+    if (!Number.isNaN(currentLeft)) {
+      winEl.style.left = `${Math.min(Math.max(8, currentLeft), maxLeft)}px`;
     }
-  });
-
-  // 7. Project Switcher & Full-Size Lightbox
-  const projectGrid = document.getElementById("project-grid");
-  const switcher = document.getElementById("project-switcher");
-  const singleNav = document.getElementById("project-single-nav");
-  const counterEl = document.getElementById("project-counter");
-  const prevProjBtn = document.getElementById("proj-prev-btn");
-  const nextProjBtn = document.getElementById("proj-next-btn");
-  const allProjBtn = document.getElementById("proj-all-btn");
-
-  const lightbox = document.getElementById("image-lightbox");
-  const lightboxImg = document.getElementById("lightbox-img");
-  const lightboxTitle = document.getElementById("lightbox-title");
-  const lightboxClose = document.getElementById("lightbox-close");
-  const lightboxPrev = document.getElementById("lightbox-prev");
-  const lightboxNext = document.getElementById("lightbox-next");
-
-  if (!projectGrid) return;
-
-  const cards = Array.from(projectGrid.querySelectorAll("[data-project-item]"));
-  const tabs = switcher ? Array.from(switcher.querySelectorAll("[data-project-index]")) : [];
-  const artThumbs = Array.from(projectGrid.querySelectorAll(".project-thumb"));
-
-  let activeIndex = "all";
-  let lightboxArtIndex = -1;
-
-  function setActiveTab(targetVal) {
-    tabs.forEach((tab) => {
-      tab.classList.toggle("active", tab.getAttribute("data-project-index") === String(targetVal));
-    });
+    if (!Number.isNaN(currentTop)) {
+      winEl.style.top = `${Math.min(Math.max(8, currentTop), maxTop)}px`;
+    }
   }
 
-  function showProject(indexOrAll) {
-    if (indexOrAll === "all") {
-      activeIndex = "all";
-      projectGrid.classList.remove("single-view");
-      cards.forEach((card) => {
-        card.style.display = "";
-      });
-      if (singleNav) singleNav.hidden = true;
-      setActiveTab("all");
+  function openWindow(winId) {
+    const winEl = document.getElementById(winId);
+    if (!winEl) return;
+    winEl.classList.remove("hidden");
+    clampWindowToViewport(winEl);
+    focusWindow(winEl);
+    closeStartMenu();
+    playTone(580, 0.06, "sine");
+  }
+
+  function closeWindow(winId) {
+    const winEl = document.getElementById(winId);
+    if (!winEl) return;
+    winEl.classList.add("hidden");
+    winEl.classList.remove("maximized");
+    syncTaskbar();
+    playTone(360, 0.06, "sine");
+  }
+
+  function minimizeWindow(winId) {
+    const winEl = document.getElementById(winId);
+    if (!winEl) return;
+    winEl.classList.add("hidden");
+    syncTaskbar();
+    playTone(420, 0.05, "sine");
+  }
+
+  function toggleMaximizeWindow(winId) {
+    const winEl = document.getElementById(winId);
+    if (!winEl) return;
+    winEl.classList.toggle("maximized");
+    focusWindow(winEl);
+    playTone(620, 0.06, "triangle");
+  }
+
+  // Open triggers (desktop icons, start items, quick-action buttons)
+  document.addEventListener("click", (e) => {
+    const openTrigger = e.target.closest("[data-open]");
+    if (openTrigger) {
+      const targetId = openTrigger.getAttribute("data-open");
+      openWindow(targetId);
       return;
     }
 
-    const numericIndex = Number(indexOrAll);
-    if (Number.isNaN(numericIndex) || numericIndex < 0 || numericIndex >= cards.length) return;
+    const winControl = e.target.closest(".win-btn[data-action][data-win]");
+    if (winControl) {
+      const action = winControl.getAttribute("data-action");
+      const winId = winControl.getAttribute("data-win");
+      if (action === "close") closeWindow(winId);
+      else if (action === "minimize") minimizeWindow(winId);
+      else if (action === "maximize") toggleMaximizeWindow(winId);
+      return;
+    }
 
-    activeIndex = numericIndex;
-    projectGrid.classList.add("single-view");
-    cards.forEach((card, idx) => {
-      card.style.display = idx === numericIndex ? "" : "none";
-    });
+    const taskTab = e.target.closest(".task-tab[data-task]");
+    if (taskTab) {
+      const winId = taskTab.getAttribute("data-task");
+      const winEl = document.getElementById(winId);
+      if (!winEl) return;
+      const isTop = getTopmostVisibleWindow() === winEl;
+      if (!winEl.classList.contains("hidden") && isTop) {
+        minimizeWindow(winId);
+      } else {
+        openWindow(winId);
+      }
+      return;
+    }
 
-    if (singleNav) singleNav.hidden = false;
-    if (counterEl) counterEl.textContent = `${numericIndex + 1} / ${cards.length}`;
-    setActiveTab(numericIndex);
+    // Close start menu when clicking outside
+    if (startMenu && !startMenu.classList.contains("hidden")) {
+      const clickedStartBtn = e.target.closest("#start-btn");
+      const clickedInsideMenu = e.target.closest("#start-menu");
+      if (!clickedStartBtn && !clickedInsideMenu) {
+        closeStartMenu();
+      }
+    }
+  });
+
+  windows.forEach((win) => {
+    win.addEventListener("pointerdown", () => focusWindow(win));
+  });
+
+  // --- Start Menu ---
+  function closeStartMenu() {
+    if (startMenu) startMenu.classList.add("hidden");
   }
 
-  function openLightboxByArtIndex(idx) {
-    if (!lightbox || !lightboxImg || artThumbs.length === 0) return;
-    const wrapped = ((idx % artThumbs.length) + artThumbs.length) % artThumbs.length;
-    lightboxArtIndex = wrapped;
-    const thumb = artThumbs[wrapped];
-    const fullSrc = thumb.getAttribute("data-full-src") || thumb.getAttribute("src");
+  if (startBtn && startMenu) {
+    startBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      startMenu.classList.toggle("hidden");
+      playTone(500, 0.05, "sine");
+    });
+  }
+
+  // --- Pointer Dragging for Windows (Desktop & Tablet) ---
+  let dragState = null;
+
+  document.addEventListener("pointerdown", (e) => {
+    if (isMobileViewport()) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.target.closest(".win-btn")) return;
+
+    const titlebar = e.target.closest(".window-titlebar[data-drag-target]");
+    if (!titlebar) return;
+
+    const winId = titlebar.getAttribute("data-drag-target");
+    const winEl = document.getElementById(winId);
+    if (!winEl || winEl.classList.contains("maximized")) return;
+
+    focusWindow(winEl);
+    const rect = winEl.getBoundingClientRect();
+    dragState = {
+      winEl,
+      startX: e.clientX,
+      startY: e.clientY,
+      origLeft: rect.left,
+      origTop: rect.top,
+      width: rect.width,
+      height: rect.height
+    };
+  });
+
+  document.addEventListener("pointermove", (e) => {
+    if (!dragState) return;
+    const dx = e.clientX - dragState.startX;
+    const dy = e.clientY - dragState.startY;
+    const maxLeft = Math.max(8, window.innerWidth - dragState.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - 56 - dragState.height);
+    const nextLeft = Math.min(Math.max(8, dragState.origLeft + dx), maxLeft);
+    const nextTop = Math.min(Math.max(8, dragState.origTop + dy), maxTop);
+
+    dragState.winEl.style.left = `${nextLeft}px`;
+    dragState.winEl.style.top = `${nextTop}px`;
+  });
+
+  function endDrag() {
+    dragState = null;
+  }
+
+  document.addEventListener("pointerup", endDrag);
+  document.addEventListener("pointercancel", endDrag);
+
+  window.addEventListener("resize", () => {
+    windows.forEach((win) => clampWindowToViewport(win));
+  });
+
+  // --- Project Switcher & Single-Project Focus ---
+  function renderProjectView(selection) {
+    currentProjectIndex = selection;
+
+    projectTabs.forEach((tab) => {
+      tab.classList.toggle("active", tab.getAttribute("data-project-index") === String(selection));
+    });
+
+    if (selection === "all") {
+      projectCards.forEach((card) => {
+        card.style.display = "";
+      });
+      if (projectGrid) projectGrid.classList.remove("single-view");
+      if (singleNav) singleNav.hidden = true;
+      return;
+    }
+
+    const idx = Number(selection);
+    const total = projectCards.length;
+    const validIdx = Number.isNaN(idx) ? 0 : ((idx % total) + total) % total;
+    currentProjectIndex = validIdx;
+
+    projectCards.forEach((card) => {
+      const itemIdx = Number(card.getAttribute("data-project-item"));
+      card.style.display = itemIdx === validIdx ? "" : "none";
+    });
+
+    if (projectGrid) projectGrid.classList.add("single-view");
+    if (singleNav) singleNav.hidden = false;
+    if (projectCounter) projectCounter.textContent = `${validIdx + 1} / ${total}`;
+  }
+
+  projectTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const val = tab.getAttribute("data-project-index");
+      renderProjectView(val === "all" ? "all" : Number(val));
+      playTone(540, 0.05, "sine");
+    });
+  });
+
+  if (projPrevBtn) {
+    projPrevBtn.addEventListener("click", () => {
+      const base = currentProjectIndex === "all" ? 0 : currentProjectIndex;
+      renderProjectView(base - 1);
+      playTone(480, 0.05, "sine");
+    });
+  }
+
+  if (projNextBtn) {
+    projNextBtn.addEventListener("click", () => {
+      const base = currentProjectIndex === "all" ? 0 : currentProjectIndex;
+      renderProjectView(base + 1);
+      playTone(560, 0.05, "sine");
+    });
+  }
+
+  if (projAllBtn) {
+    projAllBtn.addEventListener("click", () => {
+      renderProjectView("all");
+      playTone(520, 0.05, "sine");
+    });
+  }
+
+  // --- Full-Size Image Lightbox ---
+  function setModalScrollLock(locked) {
+    document.body.classList.toggle("modal-open", locked);
+  }
+
+  function showLightboxArtwork(index) {
+    if (!thumbs.length || !lightbox || !lightboxImg) return;
+    const total = thumbs.length;
+    currentLightboxIndex = ((index % total) + total) % total;
+    const thumb = thumbs[currentLightboxIndex];
+    const fullSrc = thumb.getAttribute("data-full-src") || thumb.getAttribute("src") || "";
     const title = thumb.getAttribute("data-title") || thumb.getAttribute("alt") || "Artwork Preview";
 
     lightboxImg.src = fullSrc;
     lightboxImg.alt = title;
-    if (lightboxTitle) {
-      lightboxTitle.textContent = `${title} (${wrapped + 1} / ${artThumbs.length})`;
-    }
+    if (lightboxTitle) lightboxTitle.textContent = `${title} (${currentLightboxIndex + 1} / ${total})`;
+  }
+
+  function openLightbox(index) {
+    if (!lightbox) return;
+    lastFocusedBeforeLightbox = document.activeElement;
+    showLightboxArtwork(index);
     lightbox.classList.remove("hidden");
+    setModalScrollLock(true);
+    if (lightboxClose) lightboxClose.focus();
+    playTone(650, 0.06, "triangle");
   }
 
   function closeLightbox() {
-    if (!lightbox || !lightboxImg) return;
+    if (!lightbox || lightbox.classList.contains("hidden")) return;
     lightbox.classList.add("hidden");
-    lightboxImg.src = "";
-    lightboxArtIndex = -1;
+    setModalScrollLock(false);
+    if (lightboxImg) lightboxImg.src = "";
+    if (lastFocusedBeforeLightbox && typeof lastFocusedBeforeLightbox.focus === "function") {
+      lastFocusedBeforeLightbox.focus();
+    }
+    lastFocusedBeforeLightbox = null;
+    playTone(380, 0.05, "sine");
   }
 
-  if (switcher) {
-    switcher.addEventListener("click", (event) => {
-      const tab = event.target.closest("[data-project-index]");
-      if (!tab) return;
-      showProject(tab.getAttribute("data-project-index"));
-    });
-  }
-
-  if (allProjBtn) {
-    allProjBtn.addEventListener("click", () => showProject("all"));
-  }
-
-  if (prevProjBtn) {
-    prevProjBtn.addEventListener("click", () => {
-      if (typeof activeIndex === "number") {
-        const nextIdx = (activeIndex - 1 + cards.length) % cards.length;
-        showProject(nextIdx);
-      }
-    });
-  }
-
-  if (nextProjBtn) {
-    nextProjBtn.addEventListener("click", () => {
-      if (typeof activeIndex === "number") {
-        const nextIdx = (activeIndex + 1) % cards.length;
-        showProject(nextIdx);
-      }
-    });
-  }
-
-  if (lightboxClose) {
-    lightboxClose.addEventListener("click", (event) => {
-      event.stopPropagation();
-      closeLightbox();
-    });
-  }
+  thumbs.forEach((thumb, idx) => {
+    thumb.addEventListener("click", () => openLightbox(idx));
+  });
 
   if (lightboxPrev) {
-    lightboxPrev.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (lightboxArtIndex !== -1) openLightboxByArtIndex(lightboxArtIndex - 1);
+    lightboxPrev.addEventListener("click", () => {
+      showLightboxArtwork(currentLightboxIndex - 1);
+      playTone(500, 0.05, "sine");
     });
   }
 
   if (lightboxNext) {
-    lightboxNext.addEventListener("click", (event) => {
-      event.stopPropagation();
-      if (lightboxArtIndex !== -1) openLightboxByArtIndex(lightboxArtIndex + 1);
+    lightboxNext.addEventListener("click", () => {
+      showLightboxArtwork(currentLightboxIndex + 1);
+      playTone(580, 0.05, "sine");
     });
+  }
+
+  if (lightboxClose) {
+    lightboxClose.addEventListener("click", closeLightbox);
   }
 
   if (lightbox) {
-    lightbox.addEventListener("click", (event) => {
-      if (event.target === lightbox) {
-        closeLightbox();
-      }
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeLightbox();
     });
   }
 
-  projectGrid.addEventListener("click", (event) => {
-    const thumb = event.target.closest(".project-thumb");
-    if (!thumb) return;
-    const idx = artThumbs.indexOf(thumb);
-    if (idx !== -1) {
-      openLightboxByArtIndex(idx);
-    }
+  document.addEventListener("keydown", (e) => {
+    if (!lightbox || lightbox.classList.contains("hidden")) return;
+    if (e.key === "Escape") closeLightbox();
+    else if (e.key === "ArrowLeft") showLightboxArtwork(currentLightboxIndex - 1);
+    else if (e.key === "ArrowRight") showLightboxArtwork(currentLightboxIndex + 1);
   });
 
-  document.addEventListener("keydown", (event) => {
-    const isLightboxOpen = lightbox && !lightbox.classList.contains("hidden");
-    if (!isLightboxOpen) return;
-    if (event.key === "Escape") closeLightbox();
-    if (event.key === "ArrowLeft" && lightboxArtIndex !== -1) openLightboxByArtIndex(lightboxArtIndex - 1);
-    if (event.key === "ArrowRight" && lightboxArtIndex !== -1) openLightboxByArtIndex(lightboxArtIndex + 1);
-  });
-});
+  // --- Custom Cursor (Fine Hover Devices Only) ---
+  if (cursorDot && cursorOutline && hasFineHoverPointer()) {
+    let mouseX = -100;
+    let mouseY = -100;
+    let outlineX = -100;
+    let outlineY = -100;
+
+    document.addEventListener("pointermove", (e) => {
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      mouseX = e.clientX;
+      mouseY = e.clientY;
+      cursorDot.style.left = `${mouseX}px`;
+      cursorDot.style.top = `${mouseY}px`;
+    });
+
+    const hoverTargets = "a, button, .project-thumb, .window-titlebar";
+    document.addEventListener("pointerover", (e) => {
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      if (e.target.closest(hoverTargets)) {
+        cursorOutline.classList.add("hover");
+      }
+    });
+
+    document.addEventListener("pointerout", (e) => {
+      if (e.pointerType && e.pointerType !== "mouse") return;
+      if (e.target.closest(hoverTargets)) {
+        cursorOutline.classList.remove("hover");
+      }
+    });
+
+    function animateOutline() {
+      outlineX += (mouseX - outlineX) * 0.22;
+      outlineY += (mouseY - outlineY) * 0.22;
+      cursorOutline.style.left = `${outlineX}px`;
+      cursorOutline.style.top = `${outlineY}px`;
+      requestAnimationFrame(animateOutline);
+    }
+    requestAnimationFrame(animateOutline);
+  }
+})();
