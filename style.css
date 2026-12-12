@@ -781,3 +781,124 @@ body {
   max-height: 55vh;
   object-fit: contain;
 }
+/* Base mobile-safe box sizing & overflow guard */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Responsive 16:9 video wrapper */
+.video-container {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.video-container iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* Hide custom cursor on touch / coarse-pointer devices */
+@media (hover: none), (pointer: coarse) {
+  .cursor-dot,
+  .cursor-outline {
+    display: none !important;
+  }
+}
+
+/* Tablet breakpoint (<= 1024px) */
+@media (max-width: 1024px) {
+  .window {
+    max-width: calc(100vw - 32px) !important;
+  }
+
+  .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phone breakpoint (<= 768px) */
+@media (max-width: 768px) {
+  .desktop {
+    padding: 12px 12px 76px;
+    min-height: 100dvh;
+  }
+
+  .desktop-icons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .desktop-icon,
+  .win-btn,
+  .btn,
+  .project-tab,
+  .start-btn,
+  .contact-link {
+    min-height: 44px;
+  }
+
+  /* Snap open windows cleanly inside mobile viewport */
+  .window:not(.hidden) {
+    position: fixed !important;
+    top: 12px !important;
+    left: 12px !important;
+    right: 12px !important;
+    bottom: 68px !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+  }
+
+  .profile-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .project-switcher {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 6px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .project-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .project-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lightbox-card {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .taskbar {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    gap: 6px;
+  }
+
+  .taskbar-apps {
+    overflow-x: auto;
+    max-width: 48vw;
+  }
+}
