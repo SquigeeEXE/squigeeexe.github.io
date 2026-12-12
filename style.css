@@ -2,9 +2,9 @@
 /* --- One Piece Fan Letter Pastel Theme Variables --- */
 :root {
   --desktop-bg: linear-gradient(135deg, #fde8d7 0%, #fff6e5 38%, #dff3f5 72%, #f9dce4 100%);
-  --window-bg: rgba(255, 251, 245, 0.90);
-  --titlebar-bg: rgba(253, 232, 215, 0.92);
-  --taskbar-bg: rgba(255, 249, 240, 0.88);
+  --window-bg: rgba(255, 251, 245, 0.92);
+  --titlebar-bg: rgba(253, 232, 215, 0.94);
+  --taskbar-bg: rgba(255, 249, 240, 0.90);
   --text-color: #3d312e;
   --muted-text: #7c6a64;
   --card-bg: #fffdf9;
@@ -12,13 +12,14 @@
   --accent-color: #e06d53;
   --accent-hover: #c9573e;
   --window-shadow: 0 20px 50px rgba(122, 85, 68, 0.14);
+  --taskbar-height: 48px;
 }
 
 [data-theme="dark"] {
   --desktop-bg: linear-gradient(135deg, #231d2b 0%, #1d2939 45%, #2b2131 100%);
-  --window-bg: rgba(34, 29, 43, 0.92);
-  --titlebar-bg: rgba(48, 39, 59, 0.95);
-  --taskbar-bg: rgba(30, 25, 38, 0.90);
+  --window-bg: rgba(34, 29, 43, 0.94);
+  --titlebar-bg: rgba(48, 39, 59, 0.96);
+  --taskbar-bg: rgba(30, 25, 38, 0.92);
   --text-color: #fdf6ec;
   --muted-text: #cbbba8;
   --card-bg: #2c2438;
@@ -28,29 +29,44 @@
   --window-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
+html,
+body {
+  max-width: 100%;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
   color: var(--text-color);
-  height: 100vh;
-  overflow: hidden;
   user-select: none;
+  display: flex;
+  flex-direction: column;
+}
+
+body.modal-open {
+  overflow: hidden;
 }
 
 /* --- Desktop Workspace & Animated Wallpaper --- */
 .desktop {
   position: relative;
+  flex: 1 0 auto;
   width: 100%;
-  height: calc(100vh - 48px);
+  min-height: calc(100dvh - var(--taskbar-height));
   background: var(--desktop-bg);
   background-size: 200% 200%;
   padding: 1.25rem;
-  overflow: hidden;
+  overflow-x: hidden;
   animation: wallpaperShift 14s ease infinite;
 }
 
@@ -79,6 +95,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
   background: transparent;
   border: 1px solid transparent;
@@ -86,6 +103,7 @@ body {
   padding: 0.5rem 0.25rem;
   color: var(--text-color);
   text-align: center;
+  touch-action: manipulation;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -210,7 +228,7 @@ body {
 .window {
   position: absolute;
   max-width: calc(100vw - 2rem);
-  max-height: calc(100vh - 76px);
+  max-height: calc(100dvh - 80px);
   background: var(--window-bg);
   backdrop-filter: blur(16px);
   border: 1px solid var(--border-color);
@@ -219,6 +237,7 @@ body {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  z-index: 20;
   animation: winOpen 0.18s ease-out;
 }
 
@@ -227,13 +246,13 @@ body {
 }
 
 .window.maximized {
-  top: 0 !important;
-  left: 0 !important;
-  width: 100% !important;
-  height: 100% !important;
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 0;
+  top: 8px !important;
+  left: 8px !important;
+  width: calc(100vw - 16px) !important;
+  height: calc(100dvh - var(--taskbar-height) - 16px) !important;
+  max-width: none;
+  max-height: none;
+  border-radius: 10px;
 }
 
 @keyframes winOpen {
@@ -256,27 +275,34 @@ body {
   border-bottom: 1px solid var(--border-color);
   font-size: 0.88rem;
   font-weight: 600;
+  touch-action: none;
 }
 
 .window-title {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .window-controls {
   display: flex;
   gap: 0.25rem;
+  flex-shrink: 0;
 }
 
 .win-btn {
-  width: 30px;
-  height: 26px;
+  min-width: 34px;
+  min-height: 30px;
   border: none;
   border-radius: 5px;
   background: transparent;
   color: var(--text-color);
   font-size: 0.85rem;
+  touch-action: manipulation;
   transition: background-color 0.15s ease;
 }
 
@@ -292,6 +318,7 @@ body {
 .window-body {
   padding: 1.5rem;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   user-select: text;
   line-height: 1.6;
 }
@@ -315,6 +342,7 @@ body {
   border: none;
   border-radius: 6px;
   font-weight: 500;
+  touch-action: manipulation;
   transition: background-color 0.15s ease;
 }
 
@@ -381,6 +409,7 @@ body {
   margin: 0.65rem 0;
   border-radius: 6px;
   overflow: hidden;
+  background: #000000;
 }
 
 .video-container iframe {
@@ -409,6 +438,7 @@ body {
   border-radius: 8px;
   font-size: 0.92rem;
   font-weight: 600;
+  touch-action: manipulation;
   transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
 }
 
@@ -432,10 +462,10 @@ body {
 
 /* --- Start Menu & Taskbar --- */
 .start-menu {
-  position: absolute;
-  bottom: 8px;
+  position: fixed;
+  bottom: calc(var(--taskbar-height) + env(safe-area-inset-bottom, 0px) + 8px);
   left: 8px;
-  width: 240px;
+  width: min(250px, calc(100vw - 16px));
   background: var(--window-bg);
   backdrop-filter: blur(18px);
   border: 1px solid var(--border-color);
@@ -472,19 +502,23 @@ body {
   color: var(--text-color);
   font-size: 0.9rem;
   text-align: left;
+  touch-action: manipulation;
 }
 
 .taskbar {
-  height: 48px;
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  min-height: var(--taskbar-height);
+  padding: 4px 0.75rem calc(4px + env(safe-area-inset-bottom, 0px));
   background: var(--taskbar-bg);
   backdrop-filter: blur(16px);
   border-top: 1px solid var(--border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0.75rem;
   gap: 0.5rem;
-  position: relative;
   z-index: 950;
 }
 
@@ -496,6 +530,8 @@ body {
   border-radius: 6px;
   font-weight: 600;
   font-size: 0.88rem;
+  flex-shrink: 0;
+  touch-action: manipulation;
 }
 
 .taskbar-apps {
@@ -503,7 +539,9 @@ body {
   align-items: center;
   gap: 0.4rem;
   flex: 1;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .task-tab {
@@ -514,6 +552,8 @@ body {
   color: var(--text-color);
   font-size: 0.85rem;
   white-space: nowrap;
+  flex-shrink: 0;
+  touch-action: manipulation;
 }
 
 .task-tab.hidden {
@@ -529,8 +569,13 @@ body {
 .system-tray {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem;
   font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.tray-clock {
+  white-space: nowrap;
 }
 
 #sound-toggle,
@@ -541,11 +586,15 @@ body {
   padding: 0.3rem 0.65rem;
   border-radius: 6px;
   font-size: 0.82rem;
+  white-space: nowrap;
+  touch-action: manipulation;
 }
 
-/* --- Custom Cursor (Desktop Only) --- */
-@media (pointer: fine) {
-  body, a, button {
+/* --- Custom Cursor (Desktop Pointer + Hover Only) --- */
+@media (hover: hover) and (pointer: fine) {
+  body,
+  a,
+  button {
     cursor: none;
   }
 
@@ -582,10 +631,10 @@ body {
   }
 }
 
-@media (pointer: coarse) {
+@media (hover: none), (pointer: coarse) {
   .cursor-dot,
   .cursor-outline {
-    display: none;
+    display: none !important;
   }
 }
 
@@ -646,6 +695,7 @@ body {
   border-radius: 8px;
   margin-bottom: 0.75rem;
   background: var(--card-bg);
+  cursor: pointer;
   transition: transform 0.18s ease, opacity 0.18s ease;
 }
 
@@ -672,7 +722,7 @@ body {
 
 .lightbox-card {
   width: min(92vw, 960px);
-  max-height: 90vh;
+  max-height: 90dvh;
   background: var(--window-bg);
   border: 1px solid var(--border-color);
   border-radius: 10px;
@@ -684,8 +734,10 @@ body {
 
 .lightbox-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   padding: 0.65rem 0.9rem;
   background: var(--titlebar-bg);
   border-bottom: 1px solid var(--border-color);
@@ -699,16 +751,18 @@ body {
   align-items: center;
   justify-content: center;
   overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .lightbox-full-img {
   max-width: 100%;
-  max-height: 75vh;
+  max-height: 74dvh;
   width: auto;
   height: auto;
   object-fit: contain;
   border-radius: 8px;
 }
+
 /* --- Project Switcher & Single-Project Focus --- */
 .projects-topbar {
   display: flex;
@@ -752,6 +806,7 @@ body {
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 500;
+  touch-action: manipulation;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
@@ -778,46 +833,11 @@ body {
 
 .project-grid.single-view .project-thumb {
   height: auto;
-  max-height: 55vh;
+  max-height: 55dvh;
   object-fit: contain;
 }
-/* Base mobile-safe box sizing & overflow guard */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
 
-html,
-body {
-  max-width: 100%;
-  overflow-x: hidden;
-  -webkit-tap-highlight-color: transparent;
-}
-
-/* Responsive 16:9 video wrapper */
-.video-container {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-}
-
-.video-container iframe {
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
-/* Hide custom cursor on touch / coarse-pointer devices */
-@media (hover: none), (pointer: coarse) {
-  .cursor-dot,
-  .cursor-outline {
-    display: none !important;
-  }
-}
-
-/* Tablet breakpoint (<= 1024px) */
+/* --- Tablet Breakpoint (<= 1024px) --- */
 @media (max-width: 1024px) {
   .window {
     max-width: calc(100vw - 32px) !important;
@@ -828,17 +848,38 @@ body {
   }
 }
 
-/* Phone breakpoint (<= 768px) */
+/* --- Phone Breakpoint (<= 768px) --- */
 @media (max-width: 768px) {
   .desktop {
     padding: 12px 12px 76px;
-    min-height: 100dvh;
+    min-height: calc(100dvh - var(--taskbar-height));
   }
 
   .desktop-icons {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .desktop-hero {
+    position: static;
+    padding: 1.35rem 0.5rem 0.5rem;
+  }
+
+  .desktop-title {
+    font-size: clamp(1.6rem, 7.2vw, 2.25rem);
+  }
+
+  .desktop-subtitle {
+    font-size: 0.9rem;
+    padding: 0 0.5rem;
+  }
+
+  .orb-1,
+  .orb-2 {
+    width: 180px;
+    height: 180px;
   }
 
   .desktop-icon,
@@ -850,23 +891,29 @@ body {
     min-height: 44px;
   }
 
-  /* Snap open windows cleanly inside mobile viewport */
-  .window:not(.hidden) {
+  .window:not(.hidden),
+  .window.maximized {
     position: fixed !important;
-    top: 12px !important;
-    left: 12px !important;
-    right: 12px !important;
-    bottom: 68px !important;
+    top: 10px !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: calc(var(--taskbar-height) + env(safe-area-inset-bottom, 0px) + 10px) !important;
     width: auto !important;
+    height: auto !important;
     max-width: none !important;
-    max-height: calc(100dvh - 80px);
-    overflow-y: auto;
+    max-height: none !important;
+    overflow: hidden;
+    border-radius: 10px;
+  }
+
+  .window-body {
+    padding: 1rem;
   }
 
   .profile-header {
     flex-direction: column;
     align-items: flex-start;
-    gap: 12px;
+    gap: 10px;
   }
 
   .project-switcher {
@@ -883,8 +930,13 @@ body {
     white-space: nowrap;
   }
 
-  .project-grid {
+  .project-grid,
+  .project-grid.single-view {
     grid-template-columns: 1fr;
+  }
+
+  .lightbox {
+    padding: 0.75rem;
   }
 
   .lightbox-card {
@@ -893,12 +945,26 @@ body {
   }
 
   .taskbar {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
     gap: 6px;
   }
 
   .taskbar-apps {
-    overflow-x: auto;
-    max-width: 48vw;
+    max-width: 46vw;
+  }
+
+  .system-tray {
+    gap: 0.35rem;
+    font-size: 0.75rem;
+  }
+
+  #sound-toggle,
+  #theme-toggle {
+    padding: 0.35rem 0.45rem;
+    font-size: 0.75rem;
   }
 }
