@@ -972,3 +972,6 @@ body.modal-open {
 .project-card::after {
   display: none;
 }
+.project-card:has(.project-thumb) > h3 {
+  display: none;
+}
