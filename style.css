@@ -968,3 +968,7 @@ body.modal-open {
     font-size: 0.75rem;
   }
 }
+.project-card > h3,
+.project-card::after {
+  display: none;
+}
